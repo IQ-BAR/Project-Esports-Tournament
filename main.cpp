@@ -3,12 +3,13 @@
 #include <string>
 #include <sstream>
 #include <fstream>
+#include <algorithm>
+#include <cctype>
 #include "header/FileManager.h"
 #include "header/User.h"
 #include "header/Organizer.h"
 #include "header/Participant.h"
 
-// Fungsi pembantu untuk mengecek apakah file akun sudah ada
 bool isAccountFileExists(const std::string& filename) {
     std::ifstream file(filename);
     return file.good();
@@ -41,12 +42,13 @@ int main() {
         }
 
         if (menuUtama == 1) {
-            // === 1. HALAMAN LOGIN (Baca data/accounts/<username>.csv) ===
             std::string inputUser, inputPass;
             std::cout << "\n--- HALAMAN LOGIN ---\n";
-            std::cout << "User     : ";
+            std::cout << "Masukkan Username     : ";
             std::cin >> inputUser;
-            std::cout << "Password : ";
+            std::transform(inputUser.begin(), inputUser.end(), inputUser.begin(), ::tolower);
+
+            std::cout << "Masukkan Password : ";
             std::cin >> inputPass;
             std::cin.ignore(10000, '\n');
 
@@ -84,26 +86,26 @@ int main() {
             } else {
                 std::cout << "\n[GAGAL] Username tidak ditemukan atau password salah!\n";
             }
-
-        } else if (menuUtama == 2) {
-            // === 2. HALAMAN REGISTRASI (Otomatis buat data/accounts/<username>.csv) ===
+        }
+        else if (menuUtama == 2) {
             std::cout << "\n--- HALAMAN REGISTRASI AKUN BARU ---\n";
 
             while (true) {
                 int roleChoice;
                 std::string selectedRole;
+                bool cancelReg = false;
 
-                // Langkah 1: Input Opsi (1) Participant, (2) Admin
                 std::cout << "Input Opsi:\n";
                 std::cout << "(1) Participant\n";
                 std::cout << "(2) Admin\n";
+                std::cout << "(3) Kembali\n";
                 while (true) {
-                    std::cout << "Pilih opsi (1/2): ";
+                    std::cout << "Pilih opsi (1-3): ";
                     std::cin >> roleChoice;
                     if (std::cin.fail()) {
                         std::cin.clear();
                         std::cin.ignore(10000, '\n');
-                        std::cout << "[ERROR] Masukkan angka 1 atau 2!\n";
+                        std::cout << "[ERROR] Masukkan angka 1, 2, atau 3!\n";
                     } else {
                         std::cin.ignore(10000, '\n');
                         if (roleChoice == 1) {
@@ -112,17 +114,24 @@ int main() {
                         } else if (roleChoice == 2) {
                             selectedRole = "admin";
                             break;
+                        } else if (roleChoice == 3) {
+                            cancelReg = true;
+                            break;
                         } else {
-                            std::cout << "[ERROR] Pilihan tidak valid. Masukkan 1 atau 2!\n";
+                            std::cout << "[ERROR] Pilihan tidak valid. Masukkan 1, 2, atau 3!\n";
                         }
                     }
                 }
 
-                // Langkah 2: Input Username & Cek apakah file akun sudah ada
+                if (cancelReg) {
+                    break;
+                }
+
                 std::string regUser;
                 std::cout << "Input Username : ";
                 std::cin >> regUser;
                 std::cin.ignore(10000, '\n');
+                std::transform(regUser.begin(), regUser.end(), regUser.begin(), ::tolower);
 
                 std::string userFilePath = "data/accounts/" + regUser + ".csv";
                 if (isAccountFileExists(userFilePath)) {
@@ -136,7 +145,6 @@ int main() {
                     continue;
                 }
 
-                // Langkah 3: Input Password -> Simpan ke file baru data/accounts/<username>.csv
                 std::string regPass;
                 std::cout << "Input Password : ";
                 std::cin >> regPass;
