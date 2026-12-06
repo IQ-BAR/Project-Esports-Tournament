@@ -2,14 +2,20 @@
 #include <vector>
 #include <string>
 #include <sstream>
+#include <fstream>
 #include "header/FileManager.h"
 #include "header/User.h"
 #include "header/Organizer.h"
 #include "header/Participant.h"
 
+// Fungsi pembantu untuk mengecek apakah file akun sudah ada
+bool isAccountFileExists(const std::string& filename) {
+    std::ifstream file(filename);
+    return file.good();
+}
+
 int main() {
-    // Biar konsol aman dari karakter aneh
-    std::system(""); 
+    std::system("");
 
     int menuUtama = 0;
     while (menuUtama != 3) {
@@ -19,8 +25,7 @@ int main() {
         std::cout << "1. Login Akun\n";
         std::cout << "2. Registrasi Akun Baru\n";
         std::cout << "3. Keluar Program\n";
-        
-        // Validasi input menu utama
+
         while (true) {
             std::cout << "Pilih opsi (angka): ";
             std::cin >> menuUtama;
@@ -36,103 +41,65 @@ int main() {
         }
 
         if (menuUtama == 1) {
-            // === 1. HALAMAN LOGIN ===
+            // === 1. HALAMAN LOGIN (Baca data/accounts/<username>.csv) ===
             std::string inputUser, inputPass;
             std::cout << "\n--- HALAMAN LOGIN ---\n";
-            std::cout << "Masukkan Username : ";
+            std::cout << "User     : ";
             std::cin >> inputUser;
-            std::cout << "Masukkan Password : ";
+            std::cout << "Password : ";
             std::cin >> inputPass;
-            std::cin.ignore();
+            std::cin.ignore(10000, '\n');
 
-            // Baca database users.csv
-            std::vector<std::string> userLines = FileManager::readFile("data/users.csv");
-            User* currentUser = nullptr; 
+            std::string userFilePath = "data/accounts/" + inputUser + ".csv";
+            User* currentUser = nullptr;
             bool isLoggedIn = false;
 
-            for (const std::string& line : userLines) {
-                std::stringstream ss(line);
-                std::string sId, uname, pass, role;
+            if (isAccountFileExists(userFilePath)) {
+                std::vector<std::string> lines = FileManager::readFile(userFilePath);
+                if (lines.size() >= 3) {
+                    std::stringstream ssPass(lines[1]);
+                    std::string filePass;
+                    std::getline(ssPass, filePass, ',');
 
-                // Parsing format CSV: ID,Username,Password,Role
-                if (std::getline(ss, sId, ',') &&
-                    std::getline(ss, uname, ',') &&
-                    std::getline(ss, pass, ',') &&
-                    std::getline(ss, role, ',')) {
-                    
-                    if (uname == inputUser && pass == inputPass) {
+                    std::stringstream ssRole(lines[2]);
+                    std::string fileRole;
+                    std::getline(ssRole, fileRole, ',');
+
+                    if (filePass == inputPass) {
                         isLoggedIn = true;
-                        int id = std::stoi(sId);
-
-                        // Polimorfisme: Alokasi objek turunan berdasarkan role
-                        if (role == "organizer" || role == "Organizer") {
-                            currentUser = new Organizer(id, uname, pass);
-                        } else if (role == "participant" || role == "Participant") {
-                            currentUser = new Participant(id, uname, pass);
+                        if (fileRole == "admin" || fileRole == "Admin" || fileRole == "organizer" || fileRole == "Organizer") {
+                            currentUser = new Organizer(1, inputUser, filePass);
+                        } else if (fileRole == "participant" || fileRole == "Participant") {
+                            currentUser = new Participant(1, inputUser, filePass);
                         }
-                        break;
                     }
                 }
             }
 
             if (isLoggedIn && currentUser != nullptr) {
                 std::cout << "\n[SUKSES] Login berhasil! Welcome back, " << currentUser->getUsername() << "!\n";
-                
-                // Memanggil fungsi showMenu secara polimorfik
                 currentUser->showMenu();
-
-                // Bersihin memori pointer biar ga kena memory leak
                 delete currentUser;
                 currentUser = nullptr;
             } else {
-                std::cout << "\n[GAGAL] Username atau password salah!\n";
+                std::cout << "\n[GAGAL] Username tidak ditemukan atau password salah!\n";
             }
 
         } else if (menuUtama == 2) {
-            // === 2. HALAMAN REGISTRASI ===
-            std::string regUser, regPass;
-            int roleChoice;
-            std::string selectedRole;
-
+            // === 2. HALAMAN REGISTRASI (Otomatis buat data/accounts/<username>.csv) ===
             std::cout << "\n--- HALAMAN REGISTRASI AKUN BARU ---\n";
-            std::cout << "Masukkan Username baru: ";
-            std::cin >> regUser;
-            std::cin.ignore();
 
-            // Cek apakah username sudah terdaftar
-            std::vector<std::string> userLines = FileManager::readFile("data/users.csv");
-            bool isRegistered = false;
-            std::string existingRole = "";
+            while (true) {
+                int roleChoice;
+                std::string selectedRole;
 
-            for (const std::string& line : userLines) {
-                std::stringstream ss(line);
-                std::string sId, uname, pass, role;
-                if (std::getline(ss, sId, ',') &&
-                    std::getline(ss, uname, ',') &&
-                    std::getline(ss, pass, ',') &&
-                    std::getline(ss, role, ',')) {
-                    
-                    if (uname == regUser) {
-                        isRegistered = true;
-                        existingRole = role;
-                        break;
-                    }
-                }
-            }
-
-            if (isRegistered) {
-                std::cout << "\n[INFO] Akun \"" << regUser << "\" telah terdaftar sebagai " << existingRole << "!\n";
-                std::cout << "Silakan gunakan akun lain atau kembali ke menu login.\n";
-            } else {
-                // Belum terdaftar, pilih tipe akun
-                std::cout << "Pilih Tipe Akun:\n";
-                std::cout << "1. Organizer\n";
-                std::cout << "2. Participant\n";
-                
+                // Langkah 1: Input Opsi (1) Participant, (2) Admin
+                std::cout << "Input Opsi:\n";
+                std::cout << "(1) Participant\n";
+                std::cout << "(2) Admin\n";
                 while (true) {
-                    std::cout << "Pilih tipe (angka 1/2): ";
+                    std::cout << "Pilih opsi (1/2): ";
                     std::cin >> roleChoice;
-
                     if (std::cin.fail()) {
                         std::cin.clear();
                         std::cin.ignore(10000, '\n');
@@ -140,10 +107,10 @@ int main() {
                     } else {
                         std::cin.ignore(10000, '\n');
                         if (roleChoice == 1) {
-                            selectedRole = "Organizer";
+                            selectedRole = "participant";
                             break;
                         } else if (roleChoice == 2) {
-                            selectedRole = "Participant";
+                            selectedRole = "admin";
                             break;
                         } else {
                             std::cout << "[ERROR] Pilihan tidak valid. Masukkan 1 atau 2!\n";
@@ -151,20 +118,46 @@ int main() {
                     }
                 }
 
-                // Masukkan password
-                std::cout << "Masukkan Password: ";
+                // Langkah 2: Input Username & Cek apakah file akun sudah ada
+                std::string regUser;
+                std::cout << "Input Username : ";
+                std::cin >> regUser;
+                std::cin.ignore(10000, '\n');
+
+                std::string userFilePath = "data/accounts/" + regUser + ".csv";
+                if (isAccountFileExists(userFilePath)) {
+                    std::vector<std::string> existingLines = FileManager::readFile(userFilePath);
+                    std::string existingRole = "";
+                    if (existingLines.size() >= 3) {
+                        std::stringstream ssRole(existingLines[2]);
+                        std::getline(ssRole, existingRole, ',');
+                    }
+                    std::cout << "\n[INFO] Username \"" << regUser << "\" sudah terdaftar sebagai " << existingRole << "! Kembali ke Langkah 1...\n\n";
+                    continue;
+                }
+
+                // Langkah 3: Input Password -> Simpan ke file baru data/accounts/<username>.csv
+                std::string regPass;
+                std::cout << "Input Password : ";
                 std::cin >> regPass;
-                std::cin.ignore();
+                std::cin.ignore(10000, '\n');
 
-                // Tentukan ID baru (misal: jumlah baris total + 1)
-                int newId = userLines.size() + 1;
+                std::vector<std::string> newFileLines;
+                if (selectedRole == "admin") {
+                    newFileLines.push_back("Password,ID_Turnamen,Name_Turnamen,Game,Slot,Venue,Tgl_OpenReg,Tgl_CloseReg,Tgl_MainW,Tgl_Selesai,Panitia,Anggaran,Sponsor,Fee,Prizepool,Status,Juara_1,Juara_2,Juara_3");
+                    newFileLines.push_back(regPass + ",-,-,-,-,-,-,-,-,-," + regUser + ",-,-,-,-,-,-,-,-");
+                    newFileLines.push_back("admin,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-,-");
+                } else {
+                    newFileLines.push_back("Password,Turnamen,Game,Tgl_Tur,Tim,#,Prize,Venue");
+                    newFileLines.push_back(regPass + ",-,-,-,-,-,-,-");
+                    newFileLines.push_back("participant,-,-,-,-,-,-,-");
+                }
 
-                // Format simpan ke CSV: ID,Username,Password,Role
-                std::string newRecord = std::to_string(newId) + "," + regUser + "," + regPass + "," + selectedRole;
-                FileManager::appendToFile("data/users.csv", newRecord);
+                FileManager::writeAll(userFilePath, newFileLines);
 
-                std::cout << "\n[SUKSES] Akun \"" << regUser << "\" berhasil terdaftar sebagai " << selectedRole << "!\n";
+                std::cout << "\n[SUKSES] File akun baru \"" << userFilePath << "\" berhasil dibuat!\n";
                 std::cout << "Silakan login menggunakan akun baru tersebut.\n";
+                break;
             }
 
         } else if (menuUtama == 3) {
