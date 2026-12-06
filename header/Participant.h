@@ -2,19 +2,25 @@
 #define PARTICIPANT_H
 
 #include "User.h"
+#include <string>
+#include <vector>
 
 class Participant : public User {
 public:
-    Participant(int id, std::string uname, std::string pass) 
+    Participant(int id, const std::string& uname, const std::string& pass)
         : User(id, uname, pass, "participant") {}
 
-    // Override fungsi showMenu khusus Peserta
     void showMenu() override;
 
-    // Fitur khusus Participant
-    void viewActiveTournaments();
+    void menuOpenTournament();
+    void viewOpenTournaments();
     void registerTournament();
-    void viewMyTeamStatus();
+    void viewJoinedTournaments();
+
+    void menuProfile();
+    void viewTournamentHistory();
+    void changePassword();
+    void deleteAccount();
 };
 
 #endif
