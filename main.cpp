@@ -9,6 +9,7 @@
 #include "header/User.h"
 #include "header/Organizer.h"
 #include "header/Participant.h"
+#include "header/Tournament.h"
 
 bool isAccountFileExists(const std::string& filename) {
     std::ifstream file(filename);
@@ -17,6 +18,7 @@ bool isAccountFileExists(const std::string& filename) {
 
 int main() {
     std::system("");
+    Tournament::refreshStatuses();
 
     int menuUtama = 0;
     while (menuUtama != 3) {
@@ -71,7 +73,8 @@ int main() {
                         isLoggedIn = true;
                         if (fileRole == "admin" || fileRole == "Admin" || fileRole == "organizer" || fileRole == "Organizer") {
                             currentUser = new Organizer(1, inputUser, filePass);
-                        } else if (fileRole == "participant" || fileRole == "Participant") {
+                        } else if (fileRole == "user" || fileRole == "User" ||
+                                   fileRole == "participant" || fileRole == "Participant") {
                             currentUser = new Participant(1, inputUser, filePass);
                         }
                     }
@@ -96,7 +99,7 @@ int main() {
                 bool cancelReg = false;
 
                 std::cout << "Input Opsi:\n";
-                std::cout << "(1) Participant\n";
+                std::cout << "(1) User (Peserta)\n";
                 std::cout << "(2) Admin\n";
                 std::cout << "(3) Kembali\n";
                 while (true) {
@@ -109,7 +112,7 @@ int main() {
                     } else {
                         std::cin.ignore(10000, '\n');
                         if (roleChoice == 1) {
-                            selectedRole = "participant";
+                            selectedRole = "user";
                             break;
                         } else if (roleChoice == 2) {
                             selectedRole = "admin";
@@ -158,10 +161,13 @@ int main() {
                 } else {
                     newFileLines.push_back("Password,Turnamen,Game,Tgl_Tur,Tim,#,Prize,Venue");
                     newFileLines.push_back(regPass + ",-,-,-,-,-,-,-");
-                    newFileLines.push_back("participant,-,-,-,-,-,-,-");
+                    newFileLines.push_back("user,-,-,-,-,-,-,-");
                 }
 
-                FileManager::writeAll(userFilePath, newFileLines);
+                if (!FileManager::writeAll(userFilePath, newFileLines)) {
+                    std::cout << "[ERROR] Gagal membuat file akun \"" << userFilePath << "\".\n";
+                    break;
+                }
 
                 std::cout << "\n[SUKSES] File akun baru \"" << userFilePath << "\" berhasil dibuat!\n";
                 std::cout << "Silakan login menggunakan akun baru tersebut.\n";

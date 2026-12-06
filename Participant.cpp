@@ -5,6 +5,7 @@
 #include <iomanip>
 #include <sstream>
 #include <cstdio>
+#include <limits>
 
 static std::vector<std::string> splitCsv(const std::string& line) {
     std::vector<std::string> cols;
@@ -15,6 +16,63 @@ static std::vector<std::string> splitCsv(const std::string& line) {
     }
     if (!line.empty() && line.back() == ',') cols.push_back("");
     return cols;
+}
+
+static std::string fitTableCell(const std::string& value, size_t width) {
+    if (value.size() <= width) return value;
+    if (width <= 3) return value.substr(0, width);
+    return value.substr(0, width - 3) + "...";
+}
+
+static void printTableBorder(const std::vector<size_t>& widths) {
+    std::cout << "+";
+    for (size_t width : widths) std::cout << std::string(width + 2, '-') << "+";
+    std::cout << "\n";
+}
+
+static void printTableRow(const std::vector<std::string>& cells,
+                          const std::vector<size_t>& widths) {
+    std::cout << "|";
+    for (size_t i = 0; i < widths.size(); ++i) {
+        const std::string value = i < cells.size() ? fitTableCell(cells[i], widths[i]) : "";
+        std::cout << " " << std::left << std::setw(static_cast<int>(widths[i]))
+                  << value << " |";
+    }
+    std::cout << "\n";
+}
+
+static void printTableHeader(const std::vector<std::string>& headers,
+                             const std::vector<size_t>& widths) {
+    printTableBorder(widths);
+    printTableRow(headers, widths);
+    printTableBorder(widths);
+}
+
+static bool parseRupiah(const std::string& value, long long& amount, bool allowDash) {
+    if (allowDash && (value.empty() || value == "-")) {
+        amount = 0;
+        return true;
+    }
+
+    amount = 0;
+    bool hasDigit = false;
+    for (char ch : value) {
+        if (ch == '.') continue;
+        if (ch < '0' || ch > '9') return false;
+        hasDigit = true;
+        int digit = ch - '0';
+        if (amount > (std::numeric_limits<long long>::max() - digit) / 10) return false;
+        amount = amount * 10 + digit;
+    }
+    return hasDigit;
+}
+
+static std::string formatRupiah(long long amount) {
+    std::string digits = std::to_string(amount);
+    for (int position = static_cast<int>(digits.size()) - 3; position > 0; position -= 3) {
+        digits.insert(static_cast<size_t>(position), ".");
+    }
+    return digits;
 }
 
 static int readChoice(const std::string& prompt) {
@@ -74,19 +132,13 @@ void Participant::menuOpenTournament() {
 }
 
 void Participant::viewOpenTournaments() {
+    Tournament::refreshStatuses();
     std::vector<std::string> lines = FileManager::readFile("data/tournament.csv");
     std::vector<std::string> pLines = FileManager::readFile("data/participants.csv");
 
-    std::cout << "\n--------------------------------------------------------------------------------------------------------------------\n";
-    std::cout << std::left
-              << std::setw(7)  << "ID"
-              << std::setw(18) << "Turnamen"
-              << std::setw(12) << "Game"
-              << std::setw(8)  << "Slot"
-              << std::setw(23) << "Jadwal Main"
-              << std::setw(20) << "Venue"
-              << std::setw(26) << "Rules" << "\n";
-    std::cout << "--------------------------------------------------------------------------------------------------------------------\n";
+    const std::vector<size_t> widths = {7, 18, 12, 8, 22, 18, 14};
+    printTableHeader({"ID", "Turnamen", "Game", "Slot", "Jadwal Main", "Venue", "Fee"},
+                     widths);
 
     bool ada = false;
     for (const std::string& line : lines) {
@@ -111,23 +163,24 @@ void Participant::viewOpenTournaments() {
             }
         }
         std::string venue = (baru && !c[4].empty()) ? c[4] : "-";
-        std::string rules = "-";
-        if (baru && c.size() >= 19 && !c[18].empty()) rules = c[18];
-        else if (!baru && c.size() >= 6 && !c[5].empty()) rules = c[5];
+        long long feeAmount = 0;
+        if (baru && c.size() > 12 && !parseRupiah(c[12], feeAmount, true)) {
+            std::cout << "[ERROR] Fee turnamen " << c[0] << " tidak valid; turnamen dilewati.\n";
+            continue;
+        }
+        std::string fee = feeAmount == 0 ? "-" : "Rp" + formatRupiah(feeAmount);
 
-        std::cout << std::left
-                  << std::setw(7)  << c[0]
-                  << std::setw(18) << c[1].substr(0, 16)
-                  << std::setw(12) << c[2].substr(0, 10)
-                  << std::setw(8)  << (std::to_string(jml) + "/" + c[3])
-                  << std::setw(23) << tgl.substr(0, 21)
-                  << std::setw(20) << venue.substr(0, 18)
-                  << std::setw(26) << rules.substr(0, 24) << "\n";
+        printTableRow({c[0], c[1], c[2], std::to_string(jml) + "/" + c[3],
+                       tgl, venue, fee}, widths);
     }
-    if (!ada) std::cout << "Belum ada turnamen Open.\n";
-    std::cout << "--------------------------------------------------------------------------------------------------------------------\n";
+    if (!ada) {
+        std::cout << "Belum ada turnamen Open.\n";
+        printTableRow({"-", "Belum ada turnamen", "-", "-", "-", "-", "-"}, widths);
+    }
+    printTableBorder(widths);
 }
 void Participant::registerTournament() {
+    Tournament::refreshStatuses();
     std::string targetId;
     std::cout << "\nMasukkan ID Turnamen: ";
     std::cin >> targetId;
@@ -170,6 +223,12 @@ void Participant::registerTournament() {
         return;
     }
 
+    long long feeAmount = 0;
+    if (baru && sel.size() > 12 && !parseRupiah(sel[12], feeAmount, true)) {
+        std::cout << "[GAGAL] Fee turnamen tidak valid; pendaftaran dibatalkan.\n";
+        return;
+    }
+
     std::string rules = "-";
     if (baru && sel.size() >= 19 && !sel[18].empty()) rules = sel[18];
     else if (!baru && sel.size() >= 6 && !sel[5].empty()) rules = sel[5];
@@ -179,45 +238,65 @@ void Participant::registerTournament() {
         jadwal += " s/d " + sel[8];
     }
 
-    std::cout << "\n--- DETAIL & RULES TURNAMEN ---\n";
-    std::cout << "Turnamen : " << sel[1] << " (" << sel[2] << ")\n";
-    std::cout << "Rules    : " << rules << "\n";
-    std::cout << "Jadwal   : " << jadwal << "\n";
-    std::cout << "Venue    : " << (baru ? sel[4] : "-") << "\n";
+    std::cout << "\n--- DETAIL TURNAMEN ---\n";
+    std::cout << "Turnamen        : " << sel[1] << " (" << sel[2] << ")\n";
+    std::cout << "Jadwal Main     : " << jadwal << "\n";
+    std::cout << "Venue           : " << (baru ? sel[4] : "-") << "\n";
+    std::cout << "Rules           : " << rules << "\n";
+    if (feeAmount == 0) {
+        std::cout << "Fee Registrasi  : - (Gratis)\n";
+    } else {
+        std::cout << "Fee Registrasi  : Rp" << formatRupiah(feeAmount) << " per tim\n";
+    }
 
     std::string teamName;
     std::cout << "Masukkan Nama Tim (0 untuk batal): ";
     std::getline(std::cin, teamName);
     if (teamName == "0" || teamName.empty()) return;
 
-    FileManager::appendToFile("data/participants.csv", sel[0] + "," + sel[1] + "," + teamName + "," + username);
-    std::string accPath = "data/accounts/" + username + ".csv";
-    if (!FileManager::readFile(accPath).empty()) {
-        FileManager::appendToFile(accPath, "," + sel[1] + "," + sel[2] + "," + jadwal + "," + teamName + ",-,0," + (baru ? sel[4] : "-"));
+    if (feeAmount > 0) {
+        std::string feeInput;
+        std::cout << "Masukkan nominal fee (Rp" << formatRupiah(feeAmount)
+                  << ", 0 untuk batal): ";
+        std::getline(std::cin, feeInput);
+        long long enteredAmount = 0;
+        if (feeInput == "0") return;
+        if (!parseRupiah(feeInput, enteredAmount, false) || enteredAmount != feeAmount) {
+            std::cout << "[GAGAL] Nominal tidak sesuai. Pendaftaran turnamen dibatalkan.\n";
+            return;
+        }
     }
 
-    if (maxSlots > 0 && (count + 1) >= maxSlots) {
+    if (!FileManager::appendToFile("data/participants.csv", sel[0] + "," + sel[1] + "," + teamName + "," + username)) {
+        std::cout << "[ERROR] Gagal menyimpan pendaftaran tim.\n";
+        return;
+    }
+
+    std::string accPath = "data/accounts/" + username + ".csv";
+    if (!FileManager::readFile(accPath).empty()) {
+        if (!FileManager::appendToFile(accPath, "," + sel[1] + "," + sel[2] + "," + jadwal + "," + teamName + ",-,0," + (baru ? sel[4] : "-"))) {
+            std::cout << "[ERROR] Pendaftaran tersimpan, tetapi riwayat akun gagal diperbarui.\n";
+        }
+    }
+
+    if (!baru && maxSlots > 0 && (count + 1) >= maxSlots) {
         std::vector<Tournament> legacy = Tournament::loadTournaments();
         for (Tournament& t : legacy) {
             if (t.getId() == sel[0]) { t.setStatus("Full"); break; }
         }
-        if (!legacy.empty()) Tournament::updateAllTournaments(legacy);
+        if (!legacy.empty() && !Tournament::updateAllTournaments(legacy)) {
+            std::cout << "[ERROR] Pendaftaran tersimpan, tetapi status slot turnamen gagal diperbarui.\n";
+        }
     }
+    Tournament::refreshStatuses();
     std::cout << "[SUKSES] Tim \"" << teamName << "\" berhasil didaftarkan!\n";
 }
 void Participant::viewJoinedTournaments() {
     std::vector<std::string> pLines = FileManager::readFile("data/participants.csv");
     std::vector<std::string> tLines = FileManager::readFile("data/tournament.csv");
 
-    std::cout << "\n----------------------------------------------------------------------------------------------------\n";
-    std::cout << std::left
-              << std::setw(7)  << "ID"
-              << std::setw(20) << "Turnamen"
-              << std::setw(16) << "Tim"
-              << std::setw(22) << "Tgl Main"
-              << std::setw(13) << "Game"
-              << std::setw(20) << "Venue" << "\n";
-    std::cout << "----------------------------------------------------------------------------------------------------\n";
+    const std::vector<size_t> widths = {8, 18, 18, 22, 14, 20};
+    printTableHeader({"ID", "Turnamen", "Tim", "Tgl Main", "Game", "Venue"}, widths);
 
     bool ada = false;
     for (const std::string& pl : pLines) {
@@ -240,17 +319,14 @@ void Participant::viewJoinedTournaments() {
                     break;
                 }
             }
-            std::cout << std::left
-                      << std::setw(7)  << pc[0]
-                      << std::setw(20) << pc[1].substr(0, 18)
-                      << std::setw(16) << pc[2].substr(0, 14)
-                      << std::setw(22) << tgl.substr(0, 20)
-                      << std::setw(13) << game.substr(0, 11)
-                      << std::setw(20) << venue.substr(0, 18) << "\n";
+            printTableRow({pc[0], pc[1], pc[2], tgl, game, venue}, widths);
         }
     }
-    if (!ada) std::cout << "Kamu belum mendaftarkan tim ke turnamen mana pun.\n";
-    std::cout << "----------------------------------------------------------------------------------------------------\n";
+    if (!ada) {
+        std::cout << "Kamu belum mendaftarkan tim ke turnamen mana pun.\n";
+        printTableRow({"-", "-", "-", "-", "-", "-"}, widths);
+    }
+    printTableBorder(widths);
 }
 
 void Participant::menuProfile() {
@@ -276,34 +352,23 @@ void Participant::menuProfile() {
 void Participant::viewTournamentHistory() {
     std::vector<std::string> lines = FileManager::readFile("data/accounts/" + username + ".csv");
 
-    std::cout << "\n----------------------------------------------------------------------------------------------------\n";
-    std::cout << std::left
-              << std::setw(20) << "Turnamen"
-              << std::setw(12) << "Game"
-              << std::setw(15) << "Tgl_Tur"
-              << std::setw(10) << "Tim"
-              << std::setw(5)  << "#"
-              << std::setw(12) << "Prize"
-              << std::setw(22) << "Venue" << "\n";
-    std::cout << "----------------------------------------------------------------------------------------------------\n";
+    const std::vector<size_t> widths = {20, 12, 18, 16, 6, 14, 22};
+    printTableHeader({"Turnamen", "Game", "Tgl Main", "Tim", "#", "Prize", "Venue"},
+                     widths);
 
     bool ada = false;
     for (size_t i = 1; i < lines.size(); ++i) {
         std::vector<std::string> c = splitCsv(lines[i]);
         if (c.size() >= 8 && !c[1].empty() && c[1] != "-") {
             ada = true;
-            std::cout << std::left
-                      << std::setw(20) << c[1].substr(0, 18)
-                      << std::setw(12) << c[2].substr(0, 10)
-                      << std::setw(15) << c[3].substr(0, 13)
-                      << std::setw(10) << c[4].substr(0, 8)
-                      << std::setw(5)  << c[5]
-                      << std::setw(12) << c[6].substr(0, 10)
-                      << std::setw(22) << c[7].substr(0, 20) << "\n";
+            printTableRow({c[1], c[2], c[3], c[4], c[5], c[6], c[7]}, widths);
         }
     }
-    if (!ada) std::cout << "Belum ada riwayat turnamen.\n";
-    std::cout << "----------------------------------------------------------------------------------------------------\n";
+    if (!ada) {
+        std::cout << "Belum ada riwayat turnamen.\n";
+        printTableRow({"-", "-", "-", "-", "-", "-", "-"}, widths);
+    }
+    printTableBorder(widths);
 }
 
 void Participant::changePassword() {
@@ -334,7 +399,10 @@ void Participant::changePassword() {
         rebuilt += row2[i] + (i + 1 < row2.size() ? "," : "");
     }
     lines[1] = rebuilt;
-    FileManager::writeAll(accPath, lines);
+    if (!FileManager::writeAll(accPath, lines)) {
+        std::cout << "[ERROR] Password tidak berhasil disimpan.\n";
+        return;
+    }
     password = newPass;
     std::cout << "[SUKSES] Password berhasil diubah!\n";
 }

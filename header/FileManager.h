@@ -10,10 +10,10 @@ public:
     static std::vector<std::string> readFile(const std::string& filename);
     
     // Fungsi buat nambahin data baru (append ke baris paling bawah)
-    static void appendToFile(const std::string& filename, const std::string& data);
+    static bool appendToFile(const std::string& filename, const std::string& data);
     
     // Fungsi buat nulis ulang seluruh isi file (biasanya dipake pas update/delete data)
-    static void writeAll(const std::string& filename, const std::vector<std::string>& lines);
+    static bool writeAll(const std::string& filename, const std::vector<std::string>& lines);
 };
 
 #endif

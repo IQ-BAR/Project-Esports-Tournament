@@ -8,7 +8,7 @@
 class Participant : public User {
 public:
     Participant(int id, const std::string& uname, const std::string& pass)
-        : User(id, uname, pass, "participant") {}
+        : User(id, uname, pass, "user") {}
 
     void showMenu() override;
 
