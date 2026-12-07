@@ -147,14 +147,14 @@ Tournament::Tournament()
       registrationOpen("-"), registrationClose("-"), mainDate("-"), finishDate("-"),
       organizer("-"), targetBudget(0), sponsorAmount(0), registrationFee(0),
       prizePool(0), status("Closed"), firstPlace("-"), secondPlace("-"),
-      thirdPlace("-"), detailedFormat(false) {}
+      thirdPlace("-"), rules("-"), detailedFormat(false) {}
 
 Tournament::Tournament(std::string id, std::string tName, std::string tGame, int slots, std::string tStatus)
     : tournamentId(id), name(tName), game(tGame), maxSlots(slots),
       venue("-"), registrationOpen("-"), registrationClose("-"), mainDate("-"),
       finishDate("-"), organizer("-"), targetBudget(0), sponsorAmount(0),
       registrationFee(0), prizePool(0), status(tStatus), firstPlace("-"),
-      secondPlace("-"), thirdPlace("-"), detailedFormat(false) {}
+      secondPlace("-"), thirdPlace("-"), rules("-"), detailedFormat(false) {}
 
 Tournament::Tournament(std::string id, std::string tName, std::string tGame, int slots,
                        std::string tVenue, std::string tRegistrationOpen,
@@ -163,14 +163,16 @@ Tournament::Tournament(std::string id, std::string tName, std::string tGame, int
                        long long tTargetBudget, long long tSponsorAmount,
                        long long tRegistrationFee, long long tPrizePool,
                        std::string tStatus, std::string tFirstPlace,
-                       std::string tSecondPlace, std::string tThirdPlace)
+                       std::string tSecondPlace, std::string tThirdPlace,
+                       std::string tRules)
     : tournamentId(id), name(tName), game(tGame), maxSlots(slots),
       venue(tVenue), registrationOpen(tRegistrationOpen),
       registrationClose(tRegistrationClose), mainDate(tMainDate),
       finishDate(tFinishDate), organizer(tOrganizer), targetBudget(tTargetBudget),
       sponsorAmount(tSponsorAmount), registrationFee(tRegistrationFee),
       prizePool(tPrizePool), status(tStatus), firstPlace(tFirstPlace),
-      secondPlace(tSecondPlace), thirdPlace(tThirdPlace), detailedFormat(true) {}
+      secondPlace(tSecondPlace), thirdPlace(tThirdPlace),
+      rules(tRules.empty() ? "-" : tRules), detailedFormat(true) {}
 
 std::string Tournament::getId() const { return tournamentId; }
 std::string Tournament::getName() const { return name; }
@@ -190,48 +192,39 @@ std::string Tournament::getStatus() const { return status; }
 std::string Tournament::getFirstPlace() const { return firstPlace; }
 std::string Tournament::getSecondPlace() const { return secondPlace; }
 std::string Tournament::getThirdPlace() const { return thirdPlace; }
+std::string Tournament::getRules() const { return rules; }
 bool Tournament::hasDetailedFormat() const { return detailedFormat; }
 
-void Tournament::setStatus(const std::string& newStatus) {
-    status = newStatus;
-}
+void Tournament::setStatus(const std::string& newStatus) { status = newStatus; }
+void Tournament::setName(const std::string& newName) { name = newName; }
+void Tournament::setOrganizer(const std::string& newOrganizer) { organizer = newOrganizer; }
 
-void Tournament::setName(const std::string& newName) {
-    name = newName;
-}
-
-void Tournament::setOrganizer(const std::string& newOrganizer) {
-    organizer = newOrganizer;
-}
-
-void Tournament::setRegistrationDates(const std::string& openDate,
-                                      const std::string& closeDate) {
+void Tournament::setRegistrationDates(const std::string& openDate, const std::string& closeDate) {
     registrationOpen = openDate;
     registrationClose = closeDate;
 }
 
-void Tournament::setMatchDates(const std::string& startDate,
-                               const std::string& endDate) {
+void Tournament::setMatchDates(const std::string& startDate, const std::string& endDate) {
     mainDate = startDate;
     finishDate = endDate;
 }
 
-void Tournament::setSponsorAmount(long long amount) {
-    sponsorAmount = amount;
-}
+void Tournament::setSponsorAmount(long long amount) { sponsorAmount = amount; }
 
 void Tournament::setFinancials(long long fee, long long pool) {
     registrationFee = fee;
     prizePool = pool;
 }
 
-void Tournament::setWinners(const std::string& first, const std::string& second,
-                            const std::string& third) {
+void Tournament::setWinners(const std::string& first, const std::string& second, const std::string& third) {
     firstPlace = first;
     secondPlace = second;
     thirdPlace = third;
 }
 
+void Tournament::setRules(const std::string& newRules) {
+    rules = newRules.empty() ? "-" : newRules;
+}
 std::string Tournament::toCsvRow() const {
     if (!detailedFormat) {
         return tournamentId + "," + name + "," + game + "," +
@@ -257,6 +250,7 @@ std::string Tournament::toCsvRow() const {
     columns.push_back(firstPlace);
     columns.push_back(secondPlace);
     columns.push_back(thirdPlace);
+    columns.push_back(rules.empty() ? "-" : rules);
     return joinCsv(columns);
 }
 
@@ -294,11 +288,12 @@ std::vector<Tournament> Tournament::loadTournaments() {
                 continue;
             }
 
+            std::string loadedRules = (columns.size() >= 19 && !columns[18].empty()) ? columns[18] : "-";
             list.emplace_back(columns[0], columns[1], columns[2],
                               static_cast<int>(slotValue), columns[4], columns[5],
                               columns[6], columns[7], columns[8], columns[9],
                               targetBudget, sponsorAmount, registrationFee, prizePool,
-                              columns[14], columns[15], columns[16], columns[17]);
+                              columns[14], columns[15], columns[16], columns[17], loadedRules);
         } else {
             list.emplace_back(columns[0], columns[1], columns[2],
                               static_cast<int>(slotValue), columns[4]);
@@ -361,6 +356,8 @@ void Tournament::refreshStatuses() {
             calculatedStatus = "Selesai";
         } else if (today >= mainDate) {
             calculatedStatus = "Sedang Berlangsung";
+        } else if (today < openDate) {
+            calculatedStatus = "Segera Dibuka";
         } else if (today >= openDate && today <= closeDate &&
                    countRegisteredTeams(columns[0]) < slotValue) {
             calculatedStatus = "Open";

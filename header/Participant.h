@@ -19,6 +19,7 @@ public:
 
     void menuProfile();
     void viewTournamentHistory();
+    void changeUsername();
     void changePassword();
     void deleteAccount();
 };

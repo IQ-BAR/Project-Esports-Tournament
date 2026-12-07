@@ -500,29 +500,47 @@ void Organizer::createTournament() {
     std::string finishDate;
     while (true) {
         registrationOpen = readCsvField("Tgl Open Registrasi (DD-MM-YYYY): ");
+        if (Tournament::isValidDate(registrationOpen)) break;
+        std::cout << "[ERROR] Tanggal harus valid dan menggunakan format DD-MM-YYYY.\n";
+    }
+    while (true) {
         registrationClose = readCsvField("Tgl Close Registrasi (DD-MM-YYYY): ");
-        mainDate = readCsvField("Tgl Main (DD-MM-YYYY): ");
-        finishDate = readOptionalCsvField(
-            "Tgl Selesai (DD-MM-YYYY; kosongkan jika sama dengan tgl main): ");
-        if (finishDate.empty()) finishDate = "-";
-
-        if (!Tournament::isValidDate(registrationOpen) ||
-            !Tournament::isValidDate(registrationClose) ||
-            !Tournament::isValidDate(mainDate) ||
-            (finishDate != "-" && !Tournament::isValidDate(finishDate))) {
+        if (!Tournament::isValidDate(registrationClose)) {
             std::cout << "[ERROR] Tanggal harus valid dan menggunakan format DD-MM-YYYY.\n";
-        } else if (Tournament::compareDates(registrationOpen, registrationClose) > 0 ||
-                   Tournament::compareDates(registrationClose, mainDate) > 0 ||
-                   (finishDate != "-" && Tournament::compareDates(mainDate, finishDate) > 0)) {
-            std::cout << "[ERROR] Urutan tanggal harus: buka registrasi, tutup registrasi, "
-                         "pertandingan, selesai.\n";
+        } else if (Tournament::compareDates(registrationOpen, registrationClose) > 0) {
+            std::cout << "[ERROR] Tgl Close Registrasi tidak boleh sebelum Tgl Open Registrasi.\n";
         } else {
-            if (finishDate != "-" && Tournament::compareDates(mainDate, finishDate) == 0) {
-                finishDate = "-";
-            }
             break;
         }
     }
+    while (true) {
+        mainDate = readCsvField("Tgl Main (DD-MM-YYYY): ");
+        if (!Tournament::isValidDate(mainDate)) {
+            std::cout << "[ERROR] Tanggal harus valid dan menggunakan format DD-MM-YYYY.\n";
+        } else if (Tournament::compareDates(registrationClose, mainDate) > 0) {
+            std::cout << "[ERROR] Tgl Main tidak boleh sebelum Tgl Close Registrasi.\n";
+        } else {
+            break;
+        }
+    }
+    while (true) {
+        finishDate = readOptionalCsvField(
+            "Tgl Selesai (DD-MM-YYYY; kosongkan jika sama dengan tgl main): ");
+        if (finishDate.empty()) {
+            finishDate = "-";
+            break;
+        }
+        if (!Tournament::isValidDate(finishDate)) {
+            std::cout << "[ERROR] Tanggal harus valid dan menggunakan format DD-MM-YYYY.\n";
+        } else if (Tournament::compareDates(mainDate, finishDate) > 0) {
+            std::cout << "[ERROR] Tgl Selesai tidak boleh sebelum Tgl Main.\n";
+        } else {
+            if (Tournament::compareDates(mainDate, finishDate) == 0) finishDate = "-";
+            break;
+        }
+    }
+    std::string rules = readOptionalCsvField("Rules Turnamen (Enter untuk default '-'): ");
+    if (rules.empty()) rules = "-";
 
     const long long targetBudget = readMoney("Target Anggaran (Rp): ");
     const long long sponsorAmount = readMoney("Dana Sponsor (Rp): ");
@@ -550,6 +568,7 @@ void Organizer::createTournament() {
     std::cout << "\n--- RINGKASAN RENCANA TURNAMEN ---\n";
     std::cout << "Turnamen                 : " << name << " (" << id << ")\n";
     std::cout << "Venue                    : " << venue << "\n";
+    std::cout << "Rules                    : " << rules << "\n";
     std::cout << "Total Anggaran Terbaru   : Rp" << formatMoney(totalBudget) << "\n";
     std::cout << "Potongan Panitia (20%)   : Rp" << formatMoney(committeeShare) << "\n";
     std::cout << "Fee Registrasi           : "
@@ -566,7 +585,7 @@ void Organizer::createTournament() {
     Tournament tournament(id, name, game, maxSlots, venue,
                           registrationOpen, registrationClose, mainDate, finishDate,
                           username, targetBudget, sponsorAmount, registrationFee,
-                          prizePool, "Closed", "-", "-", "-");
+                          prizePool, "Closed", "-", "-", "-", rules);
     if (!Tournament::saveTournament(tournament)) {
         std::cout << "[GAGAL] Data turnamen tidak berhasil disimpan ke data/tournament.csv.\n";
         return;
@@ -750,6 +769,7 @@ void Organizer::viewTournamentDetail(const std::string& tournamentId) {
         std::cout << "Nama Turnamen          : " << tournament.getName() << "\n";
         std::cout << "Game                   : " << tournament.getGame() << "\n";
         std::cout << "Venue                  : " << tournament.getVenue() << "\n";
+        std::cout << "Rules                  : " << tournament.getRules() << "\n";
         std::cout << "Jadwal Registrasi      : " << tournament.getRegistrationOpen()
                   << " s/d " << tournament.getRegistrationClose() << "\n";
         std::cout << "Jadwal Main            : " << matchSchedule(tournament) << "\n";
