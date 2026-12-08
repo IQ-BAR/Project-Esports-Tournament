@@ -102,6 +102,42 @@ static int readChoice(const std::string& prompt) {
     }
 }
 
+// Menjumlahkan kolom Prize pada riwayat akun peserta.
+// totalPrize = total hadiah, wins = jumlah turnamen yang masuk juara 1-3,
+// joined = jumlah turnamen yang pernah diikuti. Return false kalau ada nilai prize yang rusak.
+static bool calculatePlayerRevenue(const std::string& username, long long& totalPrize,
+                                   int& wins, int& joined) {
+    totalPrize = 0;
+    wins = 0;
+    joined = 0;
+    std::vector<std::string> lines = FileManager::readFile("data/accounts/" + username + ".csv");
+    for (size_t i = 1; i < lines.size(); ++i) {
+        std::vector<std::string> c = splitCsv(lines[i]);
+        if (c.size() < 8 || c[1].empty() || c[1] == "-") continue;
+        ++joined;
+
+        long long prize = 0;
+        if (!parseRupiah(c[6], prize, true)) return false;
+        if (prize > std::numeric_limits<long long>::max() - totalPrize) return false;
+        totalPrize += prize;
+        if (c[5] != "-" && !c[5].empty()) ++wins;
+    }
+    return true;
+}
+
+static void printPlayerRevenue(const std::string& username) {
+    long long totalPrize = 0;
+    int wins = 0;
+    int joined = 0;
+    if (!calculatePlayerRevenue(username, totalPrize, wins, joined)) {
+        std::cout << "[ERROR] Revenue tidak dapat dihitung karena data prize tidak valid.\n";
+        return;
+    }
+    std::cout << "Total turnamen diikuti     : " << joined << "\n";
+    std::cout << "Total juara (#1-#3)        : " << wins << "\n";
+    std::cout << "Total revenue hadiah       : Rp" << formatRupiah(totalPrize) << "\n";
+}
+
 void Participant::showMenu() {
     int choice = 0;
     while (choice != 3) {
@@ -142,6 +178,16 @@ void Participant::menuOpenTournament() {
             }
         } else if (choice == 2) {
             viewJoinedTournaments();
+            int subChoice = 0;
+            while (subChoice != 2) {
+                std::cout << "\n1. Cek Detail Turnamen\n2. Kembali\n";
+                subChoice = readChoice("Pilih (1-2): ");
+                if (subChoice == 1) {
+                    viewJoinedTournamentDetail();
+                } else if (subChoice != 2) {
+                    std::cout << "[ERROR] Pilihan salah!\n";
+                }
+            }
         } else if (choice != 3) {
             std::cout << "[ERROR] Pilihan salah!\n";
         }
@@ -359,10 +405,94 @@ void Participant::viewJoinedTournaments() {
     printTableBorder(widths);
 }
 
+void Participant::viewJoinedTournamentDetail() {
+    Tournament::refreshStatuses();
+    std::string targetId;
+    std::cout << "\nMasukkan ID Turnamen yang diikuti (kosongkan untuk batal): ";
+    std::getline(std::cin, targetId);
+    if (targetId.empty()) return;
+
+    // Cek dulu apakah user ini benar-benar terdaftar di turnamen tersebut
+    std::vector<std::string> pLines = FileManager::readFile("data/participants.csv");
+    std::vector<std::vector<std::string> > teams;
+    std::string myTeam = "";
+    for (const std::string& pl : pLines) {
+        std::vector<std::string> pc = splitCsv(pl);
+        if (pc.size() >= 4 && pc[0] == targetId) {
+            teams.push_back(pc);
+            if (pc[3] == username) myTeam = pc[2];
+        }
+    }
+    if (myTeam.empty()) {
+        std::cout << "[GAGAL] Kamu tidak terdaftar pada turnamen dengan ID \"" << targetId << "\".\n";
+        return;
+    }
+
+    std::vector<Tournament> all = Tournament::loadTournaments();
+    const Tournament* t = nullptr;
+    for (const Tournament& item : all) {
+        if (item.getId() == targetId) { t = &item; break; }
+    }
+    if (t == nullptr) {
+        std::cout << "[INFO] Data turnamen sudah tidak tersedia (kemungkinan dihapus penyelenggara).\n";
+        std::cout << "Tim kamu sebelumnya: " << myTeam << "\n";
+        return;
+    }
+
+    std::string jadwal = t->getMainDate();
+    if (!t->getFinishDate().empty() && t->getFinishDate() != "-" &&
+        t->getFinishDate() != t->getMainDate()) {
+        jadwal += " s/d " + t->getFinishDate();
+    }
+
+    std::cout << "\n--- DETAIL TURNAMEN YANG DIIKUTI ---\n";
+    std::cout << "ID Turnamen       : " << t->getId() << "\n";
+    std::cout << "Nama Turnamen     : " << t->getName() << "\n";
+    std::cout << "Game              : " << t->getGame() << "\n";
+    std::cout << "Venue             : " << t->getVenue() << "\n";
+    std::cout << "Rules             : " << t->getRules() << "\n";
+    std::cout << "Registrasi        : " << t->getRegistrationOpen() << " s/d "
+              << t->getRegistrationClose() << "\n";
+    std::cout << "Jadwal Main       : " << jadwal << "\n";
+    std::cout << "Penyelenggara     : " << t->getOrganizer() << "\n";
+    std::cout << "Slot Tim          : " << teams.size() << "/" << t->getMaxSlots() << "\n";
+    std::cout << "Fee Registrasi    : "
+              << (t->getRegistrationFee() == 0 ? "-" : "Rp" + formatRupiah(t->getRegistrationFee()))
+              << "\n";
+    std::cout << "Prizepool         : Rp" << formatRupiah(t->getPrizePool()) << "\n";
+    std::cout << "Status            : " << t->getStatus() << "\n";
+    std::cout << "Tim Kamu          : " << myTeam << "\n";
+
+    if (t->getStatus() == "Selesai") {
+        long long pool = t->getPrizePool();
+        long long first = (pool / 100) * 50 + ((pool % 100) * 50) / 100;
+        long long second = (pool / 100) * 30 + ((pool % 100) * 30) / 100;
+        long long third = pool - first - second;
+        std::cout << "\nHasil Turnamen:\n";
+        const std::vector<size_t> rw = {6, 24, 18};
+        printTableHeader({"Posisi", "Nama Tim", "Prize"}, rw);
+        printTableRow({"1", t->getFirstPlace(), "Rp" + formatRupiah(first)}, rw);
+        printTableRow({"2", t->getSecondPlace(), "Rp" + formatRupiah(second)}, rw);
+        printTableRow({"3", t->getThirdPlace(), "Rp" + formatRupiah(third)}, rw);
+        printTableBorder(rw);
+    }
+
+    std::cout << "\nDaftar Partisipan:\n";
+    const std::vector<size_t> widths = {5, 24, 20, 10};
+    printTableHeader({"No.", "Nama Tim", "Leader", "Ket."}, widths);
+    for (size_t i = 0; i < teams.size(); ++i) {
+        printTableRow({std::to_string(i + 1), teams[i][2], teams[i][3],
+                       teams[i][3] == username ? "Kamu" : ""}, widths);
+    }
+    printTableBorder(widths);
+}
+
 void Participant::menuProfile() {
     int choice = 0;
     while (choice != 5) {
         std::cout << "\n--- PROFILE (" << username << ") ---\n";
+        printPlayerRevenue(username);
+        std::cout << "------------------------------------\n";
         std::cout << "1. Lihat Riwayat Turnamen\n";
         std::cout << "2. Ubah Nama\n";
         std::cout << "3. Ubah Password\n";
@@ -401,6 +531,7 @@ void Participant::viewTournamentHistory() {
         printTableRow({"-", "-", "-", "-", "-", "-", "-"}, widths);
     }
     printTableBorder(widths);
+    printPlayerRevenue(username);
 }
 
 void Participant::changeUsername() {

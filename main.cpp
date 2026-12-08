@@ -23,11 +23,12 @@ int main() {
     int menuUtama = 0;
     while (menuUtama != 3) {
         std::cout << "\n========================================\n";
-        std::cout << "     ESPORTS TOURNAMENT MANAGEMENT SYSTEM \n";
+        std::cout << "   ESPORTS TOURNAMENT MANAGEMENT SYSTEM\n";
         std::cout << "========================================\n";
-        std::cout << "1. Login Akun\n";
-        std::cout << "2. Registrasi Akun Baru\n";
-        std::cout << "3. Keluar Program\n";
+        std::cout << "  1. Login Akun\n";
+        std::cout << "  2. Registrasi Akun Baru\n";
+        std::cout << "  3. Keluar Program\n";
+        std::cout << "----------------------------------------\n";
 
         while (true) {
             std::cout << "Pilih opsi (angka): ";
@@ -45,14 +46,17 @@ int main() {
 
         if (menuUtama == 1) {
             std::string inputUser, inputPass;
-            std::cout << "\n--- HALAMAN LOGIN ---\n";
-            std::cout << "Masukkan Username     : ";
+            std::cout << "\n========================================\n";
+            std::cout << "              HALAMAN LOGIN\n";
+            std::cout << "========================================\n";
+            std::cout << "  Username : ";
             std::cin >> inputUser;
             std::transform(inputUser.begin(), inputUser.end(), inputUser.begin(), ::tolower);
 
-            std::cout << "Masukkan Password : ";
+            std::cout << "  Password : ";
             std::cin >> inputPass;
             std::cin.ignore(10000, '\n');
+            std::cout << "----------------------------------------\n";
 
             std::string userFilePath = "data/accounts/" + inputUser + ".csv";
             User* currentUser = nullptr;
@@ -91,17 +95,19 @@ int main() {
             }
         }
         else if (menuUtama == 2) {
-            std::cout << "\n--- HALAMAN REGISTRASI AKUN BARU ---\n";
+            std::cout << "\n========================================\n";
+            std::cout << "          REGISTRASI AKUN BARU\n";
+            std::cout << "========================================\n";
 
             while (true) {
                 int roleChoice;
                 std::string selectedRole;
                 bool cancelReg = false;
 
-                std::cout << "Input Opsi:\n";
-                std::cout << "(1) User (Peserta)\n";
-                std::cout << "(2) Admin\n";
-                std::cout << "(3) Kembali\n";
+                std::cout << "Daftar sebagai:\n";
+                std::cout << "  1. User (Peserta)\n";
+                std::cout << "  2. Admin\n";
+                std::cout << "  3. Kembali\n";
                 while (true) {
                     std::cout << "Pilih opsi (1-3): ";
                     std::cin >> roleChoice;
@@ -131,7 +137,7 @@ int main() {
                 }
 
                 std::string regUser;
-                std::cout << "Input Username : ";
+                std::cout << "  Username : ";
                 std::cin >> regUser;
                 std::cin.ignore(10000, '\n');
                 std::transform(regUser.begin(), regUser.end(), regUser.begin(), ::tolower);
@@ -149,9 +155,10 @@ int main() {
                 }
 
                 std::string regPass;
-                std::cout << "Input Password : ";
+                std::cout << "  Password : ";
                 std::cin >> regPass;
                 std::cin.ignore(10000, '\n');
+                std::cout << "----------------------------------------\n";
 
                 std::vector<std::string> newFileLines;
                 if (selectedRole == "admin") {

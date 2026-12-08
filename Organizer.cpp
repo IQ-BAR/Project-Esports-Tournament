@@ -762,7 +762,9 @@ void Organizer::viewTournamentDetail(const std::string& tournamentId) {
 
         const std::vector<RegisteredTeam> teams = registeredTeams(tournamentId);
         const long long gross = grossBudget(tournament);
-        const bool canComplete = todayDate() == tournament.getMainDate();
+        const bool canComplete = tournament.getStatus() != "Selesai" &&
+                                 !hasTournamentResults(tournament) &&
+                                 todayDate() == tournament.getMainDate();
 
         std::cout << "\n--- DETAIL TURNAMEN ADMIN ---\n";
         std::cout << "ID Turnamen            : " << tournament.getId() << "\n";
@@ -825,7 +827,17 @@ void Organizer::viewTournamentDetail(const std::string& tournamentId) {
         const int choice = readChoice("Pilih (1-5): ");
         if (choice == 1) editTournament(tournamentId);
         else if (choice == 2) removeTeam(tournamentId);
-        else if (choice == 3 && canComplete) completeTournament(tournamentId);
+        else if (choice == 3 && canComplete) {
+            completeTournament(tournamentId);
+            Tournament afterCompletion;
+            if (findTournament(tournamentId, afterCompletion) &&
+                afterCompletion.getStatus() == "Selesai") {
+                std::cout << "\nTekan Enter untuk kembali ke Turnamen Anda...";
+                std::string pause;
+                std::getline(std::cin, pause);
+                return;
+            }
+        }
         else if (choice == 4) {
             deleteTournament(tournamentId);
             return;

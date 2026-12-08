@@ -16,6 +16,7 @@ public:
     void viewOpenTournaments();
     void registerTournament();
     void viewJoinedTournaments();
+    void viewJoinedTournamentDetail();
 
     void menuProfile();
     void viewTournamentHistory();
